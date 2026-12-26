@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: baccarat-sexy-api
+    runtime: rust
+    plan: free
+    region: singapore
+    buildCommand: cargo build --release --locked
+    startCommand: ./target/release/baccarat-api
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SEXY_URL
+        value: https://bcrsexy.onrender.com/api/baccarat
+      - key: SEXY_POLL_SECS
+        value: "10"
+      - key: SEXY_ENABLED
+        value: "true"
+      - key: DB_PATH
+        value: data/baccarat.db
+      - key: CARGO_BUILD_JOBS
+        value: "1"

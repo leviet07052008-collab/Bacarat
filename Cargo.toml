@@ -1,0 +1,25 @@
+[package]
+name = "baccarat-api"
+version = "1.1.0"
+edition = "2021"
+description = "API ghi lại kết quả baccarat (Sexy Baccarat / sảnh sexy) cho tất cả các bàn"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.7", features = ["ws"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+toml = "0.8"
+tokio-tungstenite = { version = "0.23", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+chrono = "0.4"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+regex = "1"
+
+[profile.release]
+opt-level = 2
+strip = true

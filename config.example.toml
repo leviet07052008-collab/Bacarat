@@ -1,0 +1,19 @@
+# Không bắt buộc: không có config.toml thì service dùng mặc định trong code.
+# Muốn đổi gì thì copy file này thành config.toml rồi sửa.
+# Biến môi trường (PORT, DB_PATH, SEXY_URL, SEXY_POLL_SECS, API_KEY...) luôn được ưu tiên hơn file này.
+
+[server]
+host = "0.0.0.0"
+port = 8080
+db = "data/baccarat.db"
+# Nếu đặt khác rỗng: POST /api/ingest phải gửi header X-API-Key đúng giá trị này.
+api_key = ""
+
+[sexy]
+# Bật collector sảnh Sexy (tất cả các bàn).
+enabled = true
+# Có thể đặt nhiều URL cách nhau dấu phẩy, service sẽ tự thử lần lượt.
+url = "https://bcrsexy.onrender.com/api/baccarat"
+# Bao lâu gọi nguồn 1 lần (giây).
+interval_secs = 10
+timeout_secs = 20

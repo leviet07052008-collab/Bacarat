@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baccarat Live Board</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b23; --line:#2a323f; --txt:#e6edf3; --dim:#8b98a9;
+          --p:#2f81f7; --b:#e5484d; --t:#3fb950; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif; }
+  header { display:flex; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0 12px 0 0; font-weight:600; }
+  select { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--t); display:inline-block; margin-right:6px; }
+  main { padding:16px; display:grid; gap:16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; }
+  .panel h2 { font-size:13px; margin:0 0 10px; color:var(--dim); font-weight:600; letter-spacing:.3px; text-transform:uppercase; }
+  .grid { display:grid; gap:3px; }
+  .cell { width:26px; height:26px; flex:0 0 26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+          font-size:11px; font-weight:700; color:#fff; background:#222a35; position:relative; }
+  .cell.P { background:var(--p); } .cell.B { background:var(--b); } .cell.T { background:var(--t); }
+  .cell.sq { border-radius:5px; }
+  .cell .tie { position:absolute; bottom:-4px; right:-4px; font-size:9px; background:#0e1116; color:var(--t);
+               border-radius:4px; padding:0 3px; border:1px solid var(--line); }
+  .rows { display:flex; flex-direction:column; gap:3px; }
+  .row { display:flex; gap:3px; width:max-content; }
+  .R { background:#e5484d; } .Bm { background:#2f81f7; }
+  .derived .cell { width:18px; height:18px; flex:0 0 18px; border-radius:50%; font-size:0; }
+  .derived .dwrap { overflow-x:auto; max-width:100%; }
+  #big { overflow-x:auto; }
+  .stats { display:flex; flex-wrap:wrap; gap:18px; }
+  .stat b { display:block; font-size:18px; }
+  .stat span { color:var(--dim); font-size:12px; }
+  .seq { display:flex; gap:4px; flex-wrap:wrap; }
+  .seq i { font-style:normal; width:22px; height:22px; border-radius:4px; display:flex; align-items:center;
+           justify-content:center; font-size:11px; font-weight:700; color:#fff; }
+  .muted { color:var(--dim); }
+  @media (max-width:600px){ .cell{width:22px;height:22px;flex:0 0 22px;font-size:10px} .row{gap:2px} .derived .cell{width:16px;height:16px;flex:0 0 16px} }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot"></span>Baccarat Live Board</h1>
+  <select id="tables"></select>
+  <span id="meta" class="muted"></span>
+</header>
+<main>
+  <div class="panel">
+    <h2>Thống kê</h2>
+    <div id="stats" class="stats"></div>
+  </div>
+  <div class="panel">
+    <h2>Bảng điểm (Bead Plate)</h2>
+    <div id="bead" class="rows"></div>
+  </div>
+  <div class="panel">
+    <h2>Big Road</h2>
+    <div id="big"></div>
+  </div>
+  <div class="panel derived">
+    <h2>Big Eye Boy · Small Road · Cockroach Pig</h2>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1 1 200px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:4px">Big Eye Boy</div><div class="dwrap" id="beb"></div></div>
+      <div style="flex:1 1 200px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:4px">Small Road</div><div class="dwrap" id="sr"></div></div>
+      <div style="flex:1 1 200px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:4px">Cockroach Pig</div><div class="dwrap" id="cp"></div></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+let lastTablesKey = '';
+let hasData = false;
+
+function getJSON(url) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 60000);
+  return fetch(url, { cache: 'no-store', signal: ctrl.signal })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .finally(() => clearTimeout(to));
+}
+
+function setMeta(text, ok) {
+  const el = $('meta');
+  el.textContent = text;
+  el.style.color = ok ? '' : 'var(--b)';
+}
+
+function cellHtml(r, ties, sq) {
+  const t = ties ? `<span class="tie">${ties}</span>` : '';
+  return `<div class="cell ${r}${sq ? ' sq' : ''}">${r === 'T' ? 'T' : (r === 'P' ? 'P' : 'B')}${t}</div>`;
+}
+
+function renderBead(grid) {
+  const cols = grid.cols || [];
+  let html = '';
+  for (let r = 0; r < 6; r++) {
+    html += '<div class="row">';
+    for (const col of cols) {
+      const c = col[r];
+      html += c ? cellHtml(c.r, 0, false) : '<div class="cell" style="background:transparent"></div>';
+    }
+    html += '</div>';
+  }
+  $('bead').innerHTML = html;
+}
+
+function renderBig(grid) {
+  const cols = grid.cols || [];
+  let html = '';
+  for (let r = 0; r < 6; r++) {
+    html += '<div class="row">';
+    for (const col of cols) {
+      const c = col[r];
+      html += c ? cellHtml(c.r, c.ties || 0, true) : '<div class="cell sq" style="background:transparent"></div>';
+    }
+    html += '</div>';
+  }
+  $('big').innerHTML = html;
+}
+
+function renderDerived(id, d) {
+  const cols = d.cols || [];
+  let html = '';
+  for (let r = 0; r < 6; r++) {
+    html += '<div class="row">';
+    for (const col of cols) {
+      const m = col[r];
+      html += m ? `<div class="cell ${m === 'R' ? 'R' : 'Bm'}"></div>` : '<div class="cell" style="background:transparent"></div>';
+    }
+    html += '</div>';
+  }
+  $(id).innerHTML = html;
+}
+
+function renderStats(s) {
+  const item = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  $('stats').innerHTML =
+    item(s.total, 'Tổng ván') +
+    item(s.player, `Player (${s.player_pct}%)`) +
+    item(s.banker, `Banker (${s.banker_pct}%)`) +
+    item(s.tie, `Tie (${s.tie_pct}%)`) +
+    item((s.current_streak_side || '-') + ' x' + (s.current_streak_len || 0), 'Chuỗi hiện tại') +
+    item((s.longest_streak_side || '-') + ' x' + (s.longest_streak_len || 0), 'Chuỗi dài nhất') +
+    item(s.player_pair, 'Player Pair') +
+    item(s.banker_pair, 'Banker Pair') +
+    item(s.natural, 'Natural') +
+    `<div class="stat"><span>20 ván gần nhất</span><div class="seq" style="margin-top:6px">${
+      (s.last_20 || []).map(x => `<i class="cell ${x}">${x}</i>`).join('')
+    }</div></div>`;
+}
+
+async function loadTables() {
+  const data = await getJSON('/api/tables');
+  const tables = data.tables || data;
+  if (!Array.isArray(tables) || !tables.length) return;
+  const sel = $('tables');
+  const key = tables.map(t => `${t.code}:${t.total}`).join('|');
+  if (key !== lastTablesKey) {
+    const prev = current || sel.value;
+    sel.innerHTML = tables.map(t =>
+      `<option value="${t.code}">${t.name || t.code} (${t.total})</option>`).join('');
+    const codes = tables.map(t => t.code);
+    if (!prev || !codes.includes(prev)) current = codes[0];
+    else current = prev;
+    sel.value = current;
+    lastTablesKey = key;
+  }
+  if (!current) current = tables[0].code;
+  if (sel.value !== current) sel.value = current;
+  sel.onchange = () => { current = sel.value; refresh(); };
+}
+
+async function refresh() {
+  if (!current) return;
+  try {
+    const [roadsRes, statsRes] = await Promise.all([
+      getJSON(`/api/roads/${encodeURIComponent(current)}?limit=400`),
+      getJSON(`/api/stats/${encodeURIComponent(current)}?limit=500`)
+    ]);
+    const roads = roadsRes.roads || roadsRes;
+    const stats = statsRes.stats || statsRes;
+    if (!roads || !roads.bead_plate) throw new Error('bad roads payload');
+    renderBead(roads.bead_plate);
+    renderBig(roads.big_road || { cols: [] });
+    renderDerived('beb', roads.big_eye_boy || { cols: [] });
+    renderDerived('sr', roads.small_road || { cols: [] });
+    renderDerived('cp', roads.cockroach_pig || { cols: [] });
+    renderStats(stats || {});
+    hasData = true;
+    setMeta(`${roads.count != null ? roads.count : 0} ván · cập nhật ${new Date().toLocaleTimeString()}`, true);
+  } catch (e) {
+    setMeta(hasData ? 'Mất kết nối, đang thử lại...' : 'Đang tải dữ liệu... (máy chủ có thể đang khởi động, thử lại sau 30s)', false);
+  }
+}
+
+async function tick() {
+  try { await loadTables(); } catch (e) { /* giữ bảng cũ, refresh() sẽ báo trạng thái */ }
+  await refresh();
+}
+
+(async () => {
+  await tick();
+  setInterval(tick, 5000);
+})();
+</script>
+</body>
+</html>

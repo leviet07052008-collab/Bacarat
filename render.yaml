@@ -12,7 +12,7 @@ services:
       - key: SEXY_URL
         value: https://bcrsexy.onrender.com/api/baccarat
       - key: SEXY_POLL_SECS
-        value: "10"
+        value: "3"
       - key: SEXY_ENABLED
         value: "true"
       - key: DB_PATH

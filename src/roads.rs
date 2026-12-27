@@ -89,23 +89,43 @@ pub fn build_bead_plate(results: &[String]) -> Vec<Vec<Cell>> {
     cols
 }
 
-/// Road phái sinh (Big Eye Boy / Small Road / Cockroach Pig).
-/// Quy ước phổ biến: so ô hiện tại với ô ở cột trước, lệch xuống `offset` hàng.
-/// Trùng (hoặc không có ô để so) = R, khác = B.
+/// Road phái sinh theo luật chuẩn. offset 1 = Big Eye Boy, 2 = Small Road, 3 = Cockroach Pig.
 pub fn build_derived(big_road: &[Vec<Cell>], offset: usize) -> DerivedGrid {
-    let mut out: Vec<Vec<String>> = Vec::new();
-    for c in 1..big_road.len() {
-        let mut col = Vec::new();
-        for (r, cell) in big_road[c].iter().enumerate() {
-            let cur = &cell.r;
-            let prev = big_road[c - 1].get(r + offset).map(|x| &x.r);
-            let mark = match prev {
-                Some(p) if p != cur => "B",
-                _ => "R",
-            };
-            col.push(mark.to_string());
+    // Độ dài từng cầu (gộp lại cột bị tách do dài quá 6 ô)
+    let mut lens: Vec<usize> = Vec::new();
+    let mut last = "";
+    for col in big_road {
+        let Some(first) = col.first() else { continue };
+        if first.r == last {
+            *lens.last_mut().unwrap() += col.len();
+        } else {
+            lens.push(col.len());
+            last = first.r.as_str();
         }
-        out.push(col);
+    }
+
+    let mut out: Vec<Vec<String>> = Vec::new();
+    for (c, &len) in lens.iter().enumerate() {
+        for row in 0..len {
+            let red = if row == 0 {
+                if c <= offset {
+                    continue;
+                }
+                lens[c - 1] == lens[c - 1 - offset]
+            } else {
+                if c < offset {
+                    continue;
+                }
+                lens[c - offset] != row
+            };
+            // Cùng màu thì dồn xuống, đổi màu hoặc đủ 6 ô thì sang cột mới
+            let mark = if red { "R" } else { "B" };
+            if out.last().is_some_and(|col| col[0] == mark && col.len() < 6) {
+                out.last_mut().unwrap().push(mark.to_string());
+            } else {
+                out.push(vec![mark.to_string()]);
+            }
+        }
     }
     DerivedGrid { cols: out }
 }

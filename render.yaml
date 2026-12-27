@@ -19,3 +19,5 @@ services:
         value: data/baccarat.db
       - key: CARGO_BUILD_JOBS
         value: "1"
+      - key: API_KEY
+        generateValue: true

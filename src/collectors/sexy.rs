@@ -2,9 +2,10 @@
 //!
 //! Nguồn: API công khai trả về kết quả (chuỗi B/P/T) của tất cả các bàn,
 //! mới nhất ở cuối chuỗi. Mỗi lần poll ta so chuỗi mới với chuỗi cũ:
-//!   - dài ra ở cuối   -> thêm ván mới vào shoe hiện tại
-//!   - ngắn hẳn đi      -> sang shoe mới, tạo shoe +1
-//!   - bị trượt vài ván (lag / cắt đầu chuỗi) -> tìm đoạn chồng lớn nhất rồi bù phần thiếu
+//!   - dài ra ở cuối          -> thêm ván mới vào shoe hiện tại
+//!   - lùi / sửa vài ván cuối -> vẫn là shoe cũ, không ghi trùng
+//!   - bị cắt đầu chuỗi       -> đoạn chồng từ 8 ván thì bù phần thiếu
+//!   - còn lại                -> sang shoe mới, tạo shoe +1
 //! Toàn bộ ván được ghi vào SQLite và phát ra WebSocket.
 
 use crate::config::SexyCfg;
@@ -211,30 +212,21 @@ fn diff_state(st: &mut State, result: &str) -> (String, bool) {
         // Chưa có chuỗi cũ -> lần đầu thấy bàn, không phải xào bài.
         return (result.to_string(), false);
     }
-    if result == st.result {
-        return (String::new(), false);
-    }
     if result.starts_with(&st.result) {
         return (result[st.result.len()..].to_string(), false);
     }
-    // Chuỗi mới ngắn hẳn so với chuỗi cũ -> bàn đã sang shoe mới.
-    if st.result.chars().count() >= 12 && result.chars().count() <= 8 {
-        st.shoe += 1;
-        st.round_no = 0;
-        return (result.to_string(), true);
-    }
-    let count = result.chars().count();
+    // Số ký tự đầu giống nhau, và đoạn đuôi cũ trùng đầu mới.
+    let same = st.result.bytes().zip(result.bytes()).take_while(|(a, b)| a == b).count();
     let k = overlap(&st.result, result);
-    if k > 0 && k < count {
-        // Trượt vài ván (lag / cắt bớt đầu chuỗi) -> bù phần còn thiếu.
-        let skip = result
-            .char_indices()
-            .nth(k)
-            .map(|(i, _)| i)
-            .unwrap_or(result.len());
-        return (result[skip..].to_string(), false);
+    // Cùng shoe nhưng nguồn lùi/sửa vài ván cuối: lùi số ván để không ghi trùng.
+    if same >= 8 && same >= k && result.len() + 3 >= st.result.len() {
+        st.round_no -= (st.result.len() - same) as i64;
+        return (result[same..].to_string(), false);
     }
-    // Không khớp được -> coi như shoe mới.
+    // Nguồn cắt bớt đầu chuỗi: đoạn chồng phải từ 8 ván, tránh trùng tình cờ.
+    if k >= 8 && k < result.len() {
+        return (result[k..].to_string(), false);
+    }
     st.shoe += 1;
     st.round_no = 0;
     (result.to_string(), true)
